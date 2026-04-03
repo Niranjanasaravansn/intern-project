@@ -19,6 +19,7 @@ interface CustomDropdownProps {
   isDisabled?: boolean;
   isMulti?: boolean;
   className?: string;
+  styles?: any;
 }
 
 const CustomDropdown: React.FC<CustomDropdownProps> = ({
@@ -32,11 +33,12 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
   isDisabled = false,
   isMulti = false,
   className = '',
+  styles,
   ...props
 }) => {
 
-  // Custom styles for react-select to match our theme
-  const customStyles = {
+  // Default custom styles for react-select to match our theme
+  const defaultStyles = {
     control: (provided: any, state: any) => ({
       ...provided,
       backgroundColor: 'var(--bg-input)',
@@ -77,6 +79,9 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
     }),
   };
 
+  // Merge default styles with passed styles if any
+  const finalStyles = styles ? { ...defaultStyles, ...styles } : defaultStyles;
+
   return (
     <div className={`custom-input-group ${className}`}>
       {label && <label className="custom-label" htmlFor={name}>{label}</label>}
@@ -89,7 +94,7 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
         placeholder={placeholder}
         isDisabled={isDisabled}
         isMulti={isMulti}
-        styles={customStyles}
+        styles={finalStyles}
         classNamePrefix="react-select"
         {...props}
       />

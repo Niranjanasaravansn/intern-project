@@ -901,7 +901,7 @@ const BudgetDashboard: React.FC = () => {
                   disabled={!canAddForCurrentFY()}
                   style={{ opacity: canAddForCurrentFY() ? 1 : 0.5 }}
                 >
-                  <Plus size={16} /> Add
+                  Add +
                 </button>
               </div>
             </div>
