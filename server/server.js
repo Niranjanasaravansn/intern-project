@@ -13,7 +13,8 @@ import formOptionsRoutes from './modules/formOptions/formOptionsRoutes.js';
 import editRequestRoutes from './modules/editRequest/editRequestRoutes.js';
 import budgetRoutes from './modules/budget/budgetRoutes.js';
 import adminBudgetRoutes from './modules/adminbudget/adminBudgetRoutes.js';
-
+import expenditureRoutes from './modules/expenditure/expenditureRoutes.js';
+import beneficiaryRoutes from './modules/beneficiary/beneficiaryRoutes.js';
 
 // Events routes
 import eventRoutes from './modules/events/events/eventRoutes.js';
@@ -135,6 +136,8 @@ app.use('/api/finance-requests', financePageRoutes);
 // Budget routes
 app.use('/api/budget', budgetRoutes);
 app.use('/api/adminbudget', adminBudgetRoutes);
+app.use('/api/beneficiary', beneficiaryRoutes);
+app.use('/api/expenditure', expenditureRoutes);
 
 // FinanceCard API
 // app.use('/api/finance-dashboard', financeCardRoutes);

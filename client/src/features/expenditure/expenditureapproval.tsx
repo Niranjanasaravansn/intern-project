@@ -42,13 +42,20 @@ interface PayeeRow {
   url: string;
   amount: string;
   mode: string;
+  accountName?: string;
+  panNumber?: string;
+  accountType?: string;
+  beneficiaryType?: 'individual' | 'organization';
+  organizationType?: string;
+  msme?: string;
+  gstin?: string;
+  tdsDetails?: string;
 }
 interface BudgetHeadGroup {
   label: string;
   options: string[];
 }
  
-
 const SUBCATEGORY_OPTIONS: Record<string, string[]> = {
   Faculty_Team: [
     "Project Team",
@@ -87,10 +94,6 @@ const SUBCATEGORY_OPTIONS: Record<string, string[]> = {
     "Sports Club",
   ],
 };
-interface BudgetHeadGroup {
-  label: string;
-  options: string[];
-}
 
 const BUDGET_HEAD_GROUPS: BudgetHeadGroup[] = [
   {
@@ -331,8 +334,6 @@ const EVENT_SUBHEAD_GROUPS: Record<string, Array<{ label: string; options: Optio
     },
   ],
 };
-
-
 
 const flattenOptions = (options: Array<OptionType | { label: string; options: OptionType[] }>): OptionType[] =>
   options.flatMap((opt) => ('options' in opt ? opt.options : opt));
@@ -702,49 +703,74 @@ const BUDGET_SELECT_STYLES = {
     ...base,
     minHeight: '45px',
     height: 45,
-    borderRadius: 12,
+    borderRadius: '12px',
     border: state.isFocused
       ? '1px solid #0069ab'
       : '1px solid #e0e0e0',
     backgroundColor: '#fcfdff',
     boxShadow: state.isFocused
       ? '0 0 0 3px rgba(0, 105, 171, 0.15)'
-      : 'none'
+      : 'none',
+    '&:hover': {
+      borderColor: '#0069ab'
+    }
   }),
   dropdownIndicator: (base: any, state: any) => ({
     ...base,
-    padding: '0 15px',
-    color: '#666', transform: state.selectProps.menuIsOpen ? 'rotate(180deg)' : 'rotate(0deg)'
+    padding: '0 12px',
+    color: '#666',
+    transition: 'transform 0.2s ease',
+    transform: state.selectProps.menuIsOpen ? 'rotate(180deg)' : 'rotate(0deg)'
   }),
   indicatorSeparator: () => ({ display: 'none' }),
   valueContainer: (base: any) => ({
     ...base,
-    padding: '2px 0',
-    color: '#333',
-    justifyContent: 'center'
+    padding: '2px 8px',
+    justifyContent: 'center',  // This centers the text horizontally
+    alignItems: 'center',
+    display: 'flex'
   }),
   singleValue: (base: any) => ({
     ...base,
     color: '#333',
     fontSize: '0.95rem',
-    textAlign: 'center'
+    textAlign: 'center',  // Center text
+    margin: 0,
+    position: 'static',
+    transform: 'none',
+    maxWidth: 'calc(100% - 20px)'
   }),
   input: (base: any) => ({
     ...base,
     color: '#333',
     padding: '0',
-    textAlign: 'center'
+    margin: '0',
+    textAlign: 'center',
+    '& input': {
+      textAlign: 'center !important'
+    }
   }),
   placeholder: (base: any) => ({
     ...base,
-    textAlign: 'center'
+    textAlign: 'center',
+    color: '#999',
+    margin: 0,
+    position: 'static',
+    transform: 'none'
   }),
   menu: (base: any) => ({
     ...base,
     zIndex: 999999,
     backgroundColor: 'white',
-    borderRadius: 12,
-    boxShadow: '0 8px 25px rgba(0,0,0,0.15)'
+    borderRadius: '12px',
+    boxShadow: '0 8px 25px rgba(0,0,0,0.15)',
+    marginTop: '4px',
+    overflow: 'hidden'
+  }),
+  menuList: (base: any) => ({
+    ...base,
+    padding: '8px 0',
+    maxHeight: '300px'
   }),
   option: (base: any, state: any) => ({
     ...base,
@@ -756,6 +782,8 @@ const BUDGET_SELECT_STYLES = {
         : 'white',
     color: state.isSelected ? 'white' : '#333',
     cursor: 'pointer',
+    textAlign: 'center',  // Center option text
+    fontSize: '0.9rem',
     '&:active': {
       backgroundColor: '#0069ab',
       color: 'white'
@@ -786,7 +814,565 @@ const createPayeeRow = (): PayeeRow => ({
   url: '',
   amount: '',
   mode: '',
+  accountName: '',
+  panNumber: '',
+  accountType: '',
+  beneficiaryType: 'individual',
+  organizationType: '',
+  msme: '',
+  gstin: '',
+  tdsDetails: '',
 });
+
+// ==================== ADD PAYEE MODAL COMPONENT ====================
+// ==================== ADD PAYEE MODAL COMPONENT (FIXED) ====================
+interface AddPayeeModalProps {
+  show: boolean;
+  onClose: () => void;
+  onAddPayee: (payee: PayeeRow) => void;
+  showAlert: (message: React.ReactNode, type: AlertType, title?: string, showCancel?: boolean, confirmText?: string, onConfirm?: () => void) => void;
+}
+
+const AddPayeeModal: React.FC<AddPayeeModalProps> = ({ show, onClose, onAddPayee, showAlert }) => {
+  // Separate data for Individual and Organization
+  const [individualData, setIndividualData] = useState<{
+    payeeName: string;
+    accountName: string;
+    panNumber: string;
+    accountNo: string;
+    accountType: string;
+    bankName: string;
+    branchName: string;
+    ifsc: string;
+  }>({
+    payeeName: '',
+    accountName: '',
+    panNumber: '',
+    accountNo: '',
+    accountType: '',
+    bankName: '',
+    branchName: '',
+    ifsc: '',
+  });
+
+  const [organizationData, setOrganizationData] = useState<{
+    payeeName: string;
+    accountName: string;
+    organizationType: string;
+    msme: string;
+    gstin: string;
+    panNumber: string;
+    tdsDetails: string;
+    tdsSection: string;
+    accountNo: string;
+    accountType: string;
+    bankName: string;
+    branchName: string;
+    ifsc: string;
+  }>({
+    payeeName: '',
+    accountName: '',
+    organizationType: '',
+    msme: '',
+    gstin: '',
+    panNumber: '',
+    tdsDetails: '',
+    tdsSection: '',
+    accountNo: '',
+    accountType: '',
+    bankName: '',
+    branchName: '',
+    ifsc: '',
+  });
+
+  const [beneficiaryType, setBeneficiaryType] = useState<'individual' | 'organization'>('individual');
+
+  // Helper: Save current form data based on active type
+  const saveCurrentData = () => {
+    if (beneficiaryType === 'individual') {
+      setIndividualData({
+        payeeName: newPayeeName,
+        accountName: newAccountName,
+        panNumber: newPanNumber,
+        accountNo: newAccountNo,
+        accountType: newAccountType,
+        bankName: newBankName,
+        branchName: newBranchName,
+        ifsc: newIfsc,
+      });
+    } else {
+      setOrganizationData({
+        payeeName: newPayeeName,
+        accountName: newAccountName,
+        organizationType: orgType,
+        msme: msmeValue,
+        gstin: gstinValue,
+        panNumber: orgPanNumber,
+        tdsDetails: tdsValue,
+        tdsSection: tdsSectionValue,
+        accountNo: newAccountNo,
+        accountType: newAccountType,
+        bankName: newBankName,
+        branchName: newBranchName,
+        ifsc: newIfsc,
+      });
+    }
+  };
+
+  // Load data for the active type
+  const loadDataForType = (type: 'individual' | 'organization') => {
+    if (type === 'individual') {
+      const data = individualData;
+      setNewPayeeName(data.payeeName);
+      setNewAccountName(data.accountName);
+      setNewPanNumber(data.panNumber);
+      setNewAccountNo(data.accountNo);
+      setNewAccountType(data.accountType);
+      setNewBankName(data.bankName);
+      setNewBranchName(data.branchName);
+      setNewIfsc(data.ifsc);
+      setOrgType('');
+      setMsmeValue('');
+      setGstinValue('');
+      setOrgPanNumber('');
+      setTdsValue('');
+      setTdsSectionValue('');
+    } else {
+      const data = organizationData;
+      setNewPayeeName(data.payeeName);
+      setNewAccountName(data.accountName);
+      setNewAccountNo(data.accountNo);
+      setNewAccountType(data.accountType);
+      setNewBankName(data.bankName);
+      setNewBranchName(data.branchName);
+      setNewIfsc(data.ifsc);
+      setOrgType(data.organizationType);
+      setMsmeValue(data.msme);
+      setGstinValue(data.gstin);
+      setOrgPanNumber(data.panNumber);
+      setTdsValue(data.tdsDetails);
+      setTdsSectionValue(data.tdsSection);
+    }
+  };
+
+  // Reset everything to empty (for fresh start)
+  const resetToEmpty = () => {
+    setNewPayeeName('');
+    setNewAccountName('');
+    setNewPanNumber('');
+    setNewAccountNo('');
+    setNewAccountType('');
+    setNewBankName('');
+    setNewBranchName('');
+    setNewIfsc('');
+    setOrgType('');
+    setMsmeValue('');
+    setGstinValue('');
+    setOrgPanNumber('');
+    setTdsValue('');
+    setTdsSectionValue('');
+  };
+
+  // When modal opens, load Individual data (preserved) and set type to Individual
+  useEffect(() => {
+    if (show) {
+      setBeneficiaryType('individual');
+      loadDataForType('individual');
+    }
+  }, [show]);
+
+  // ESC key handler - ADD THIS useEffect
+  useEffect(() => {
+    const handleEscKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && show) {
+        onClose();
+      }
+    };
+
+    if (show) {
+      document.addEventListener('keydown', handleEscKey);
+      // Prevent body scrolling when modal is open
+      document.body.style.overflow = 'hidden';
+    }
+
+    return () => {
+      document.removeEventListener('keydown', handleEscKey);
+      document.body.style.overflow = 'unset';
+    };
+  }, [show, onClose]);
+
+  // Handle toggle
+  const handleToggle = (type: 'individual' | 'organization') => {
+    if (type === beneficiaryType) return;
+    saveCurrentData();
+    setBeneficiaryType(type);
+    if (type === 'individual') {
+      loadDataForType('individual');
+    } else {
+      resetToEmpty();
+    }
+  };
+
+  // Individual fields state
+  const [newPayeeName, setNewPayeeName] = useState('');
+  const [newAccountName, setNewAccountName] = useState('');
+  const [newPanNumber, setNewPanNumber] = useState('');
+  const [newAccountNo, setNewAccountNo] = useState('');
+  const [newAccountType, setNewAccountType] = useState('');
+  const [newBankName, setNewBankName] = useState('');
+  const [newBranchName, setNewBranchName] = useState('');
+  const [newIfsc, setNewIfsc] = useState('');
+
+  // Organization fields state
+  const [orgType, setOrgType] = useState('');
+  const [msmeValue, setMsmeValue] = useState('');
+  const [gstinValue, setGstinValue] = useState('');
+  const [orgPanNumber, setOrgPanNumber] = useState('');
+  const [tdsValue, setTdsValue] = useState('');
+  const [tdsSectionValue, setTdsSectionValue] = useState('');
+
+  const ORGANIZATION_TYPE_OPTIONS = [
+    'Sole Proprietorship',
+    'Partnership Firm',
+    'Private Company',
+    'Public Limited',
+    'Trust / Society',
+    'Government Entity'
+  ];
+
+  const TDS_SECTION_OPTIONS = [
+    '192 – Salary',
+    '194C – Contractor / Work',
+    '194J – Professional / Technical Services',
+    '194H – Commission / Brokerage',
+    '194I – Rent',
+    '194Q – Purchase of Goods',
+    '195 – Non-Resident Payments',
+    'Others'
+  ];
+
+  const handleModalSubmit = async () => {
+    if (!newPayeeName) {
+      showAlert('Please enter Beneficiary Name', 'warning');
+      return;
+    }
+    if (!newAccountNo || !newBankName || !newBranchName || !newIfsc) {
+      showAlert('Please fill all required payee fields before saving.', 'warning');
+      return;
+    }
+
+    const payload = {
+      payee_name: newPayeeName,
+      account_name: newAccountName,
+      pan_number: newPanNumber,
+      account_no: newAccountNo,
+      account_type: newAccountType,
+      bank_name: newBankName,
+      branch_name: newBranchName,
+      ifsc: newIfsc,
+      beneficiary_type: beneficiaryType,
+      ...(beneficiaryType === 'organization' && {
+        organization_type: orgType,
+        msme: msmeValue,
+        gstin: gstinValue,
+        tds_details: tdsValue === 'Yes' ? tdsSectionValue : 'No'
+      }),
+    };
+
+    try {
+      const response = await authenticityUtility.post('/expenditure/payees', payload) as { status: string; data: Record<string, unknown>; message?: string };
+      if (response.status !== 'success' || !response.data) {
+        showAlert(response.message || 'Unable to save payee.', 'error');
+        return;
+      }
+
+      const savedPayee = response.data;
+      const payeeToAdd: PayeeRow = {
+        id: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        payeeName: String(savedPayee.payee_name || newPayeeName),
+        bankName: String(savedPayee.bank_name || newBankName),
+        accountNo: String(savedPayee.account_no || newAccountNo),
+        ifsc: String(savedPayee.ifsc || newIfsc),
+        branchName: String(savedPayee.branch_name || newBranchName),
+        url: '',
+        amount: '',
+        mode: '',
+        accountName: String(savedPayee.account_name || newAccountName),
+        accountType: String(savedPayee.account_type || newAccountType),
+        beneficiaryType: String(savedPayee.beneficiary_type || beneficiaryType) as PayeeRow['beneficiaryType'],
+        panNumber: String(savedPayee.pan_number || newPanNumber),
+        organizationType: String(savedPayee.organization_type || ''),
+        msme: String(savedPayee.msme || ''),
+        gstin: String(savedPayee.gstin || ''),
+        tdsDetails: String(savedPayee.tds_details || ''),
+      };
+
+      onAddPayee(payeeToAdd);
+      onClose();
+      showAlert('Payee saved successfully and added to the form.', 'success');
+    } catch (error) {
+      console.error('Error saving payee:', error);
+      showAlert('Could not save payee. Please try again.', 'error');
+    }
+  };
+
+  if (!show) return null;
+
+  return (
+    <div 
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(15, 23, 42, 0.32)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 1200,
+        backdropFilter: 'blur(4px)',
+        cursor: 'pointer'
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div 
+        style={{
+          backgroundColor: '#ffffff',
+          borderRadius: '24px',
+          width: '560px',
+          maxWidth: '90%',
+          maxHeight: '85vh',
+          overflowY: 'auto',
+          padding: '0',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+          position: 'relative',
+          fontFamily: '"Inter", "Segoe UI", sans-serif',
+          cursor: 'default'
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button 
+          onClick={onClose} 
+          style={{ 
+            position: 'absolute', 
+            top: '16px', 
+            right: '16px', 
+            background: 'none', 
+            border: 'none', 
+            cursor: 'pointer', 
+            color: '#6c757d', 
+            padding: '0', 
+            margin: '0', 
+            fontSize: '20px', 
+            zIndex: 10, 
+            lineHeight: 1,
+            transition: 'color 0.2s'
+          }}
+          onMouseEnter={(e) => e.currentTarget.style.color = '#0069ab'}
+          onMouseLeave={(e) => e.currentTarget.style.color = '#6c757d'}
+        >
+          <X size={18} />
+        </button>
+
+        <div style={{ padding: '28px 32px' }}>
+          {/* Toggle Buttons */}
+          <div style={{ display: 'flex', gap: '16px', marginBottom: '28px', backgroundColor: '#f5f7fa', borderRadius: '40px', padding: '6px', width: '100%' }}>
+            <button 
+              onClick={() => handleToggle('individual')} 
+              style={{ 
+                flex: 1, 
+                padding: '10px 20px', 
+                borderRadius: '32px', 
+                border: 'none', 
+                backgroundColor: beneficiaryType === 'individual' ? '#0069ab' : 'transparent', 
+                color: beneficiaryType === 'individual' ? '#ffffff' : '#4a5568', 
+                fontWeight: 600, 
+                fontSize: '14px', 
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              Individual
+            </button>
+            <button 
+              onClick={() => handleToggle('organization')} 
+              style={{ 
+                flex: 1, 
+                padding: '10px 20px', 
+                borderRadius: '32px', 
+                border: 'none', 
+                backgroundColor: beneficiaryType === 'organization' ? '#0069ab' : 'transparent', 
+                color: beneficiaryType === 'organization' ? '#ffffff' : '#4a5568', 
+                fontWeight: 600, 
+                fontSize: '14px', 
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              Organization
+            </button>
+          </div>
+
+          {/* Individual Fields */}
+          {beneficiaryType === 'individual' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px', fontSize: '0.9rem', fontWeight: 600, color: '#2d3748' }}>Beneficiary</label>
+                <div style={{ flex: 1, display: 'flex', gap: '24px' }}>
+                  {['KSRCT', 'KSREI', 'External'].map(opt => (
+                    <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                      <input type="radio" name="beneficiaryInd" value={opt} checked={newPayeeName === opt} onChange={() => setNewPayeeName(opt)} />
+                      <span>{opt}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>Account Name</label>
+                <input type="text" style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} value={newAccountName} onChange={(e) => setNewAccountName(e.target.value)} placeholder="Enter account name" />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>PAN Number</label>
+                <input type="text" style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} value={newPanNumber} onChange={(e) => setNewPanNumber(e.target.value)} placeholder="Enter PAN number" />
+              </div>
+            </div>
+          )}
+
+          {/* Organization Fields */}
+          {beneficiaryType === 'organization' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>Beneficiary</label>
+                <div style={{ flex: 1, display: 'flex', gap: '24px' }}>
+                  {['KSRCT', 'KSREI', 'External'].map(opt => (
+                    <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                      <input type="radio" name="beneficiaryOrg" value={opt} checked={newPayeeName === opt} onChange={() => setNewPayeeName(opt)} />
+                      <span>{opt}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>Account Name</label>
+                <input type="text" style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} value={newAccountName} onChange={(e) => setNewAccountName(e.target.value)} placeholder="Enter organization name" />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '129px' }}>Organization Type</label>
+                <select style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} value={orgType} onChange={(e) => setOrgType(e.target.value)}>
+                  <option value="">Select</option>
+                  {ORGANIZATION_TYPE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                </select>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>MSME</label>
+                <div style={{ flex: 1, display: 'flex', gap: '24px' }}>
+                  <label><input type="radio" name="msme" value="Yes" onChange={(e) => setMsmeValue(e.target.value)} /> Yes</label>
+                  <label><input type="radio" name="msme" value="No" onChange={(e) => setMsmeValue(e.target.value)} /> No</label>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>GSTIN</label>
+                <input type="text" style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} value={gstinValue} onChange={(e) => setGstinValue(e.target.value)} placeholder="Enter GSTIN" />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>PAN Number</label>
+                <input type="text" style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} value={orgPanNumber} onChange={(e) => setOrgPanNumber(e.target.value)} placeholder="Enter PAN number" />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>TDS Details</label>
+                <div style={{ flex: 1, display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input type="radio" name="tds" value="Yes" onChange={(e) => setTdsValue(e.target.value)} /> Yes
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input type="radio" name="tds" value="No" onChange={(e) => setTdsValue(e.target.value)} /> No
+                  </label>
+                  {tdsValue === 'Yes' && (
+                    <select 
+                      style={{ 
+                        width: '120px',
+                        flex: 1,
+                        minWidth: '200px',
+                        height: '48px', 
+                        padding: '0 16px', 
+                        borderRadius: '16px', 
+                        border: '1px solid #e2e8f0', 
+                        backgroundColor: '#f8fafc',
+                        fontSize: '0.95rem',
+                        outline: 'none',
+                        cursor: 'pointer'
+                      }} 
+                      value={tdsSectionValue} 
+                      onChange={(e) => setTdsSectionValue(e.target.value)}
+                    >
+                      <option value="">Select TDS Section</option>
+                      {TDS_SECTION_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Common Bank Details (appear for both) */}
+          <div style={{ marginTop: beneficiaryType === 'individual' ? '28px' : '20px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>Account Number</label>
+                <input type="text" style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} value={newAccountNo} onChange={(e) => setNewAccountNo(e.target.value)} placeholder="Enter account number" />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>Account Type</label>
+                <div style={{ flex: 1, display: 'flex', gap: '24px' }}>
+                  <label><input type="radio" name="accountType" value="Savings" checked={newAccountType === 'Savings'} onChange={() => setNewAccountType('Savings')} /> Savings</label>
+                  <label><input type="radio" name="accountType" value="Current" checked={newAccountType === 'Current'} onChange={() => setNewAccountType('Current')} /> Current</label>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>Bank Name</label>
+                <input type="text" style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} value={newBankName} onChange={(e) => setNewBankName(e.target.value)} placeholder="Enter bank name" />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>Branch Name</label>
+                <input type="text" style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} value={newBranchName} onChange={(e) => setNewBranchName(e.target.value)} placeholder="Enter branch name" />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <label style={{ width: '130px' }}>IFSC Code</label>
+                <input type="text" style={{ flex: 1, height: '48px', padding: '0 16px', borderRadius: '16px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', textTransform: 'uppercase' }} value={newIfsc} onChange={(e) => setNewIfsc(e.target.value.toUpperCase())} placeholder="Enter IFSC code" />
+              </div>
+            </div>
+          </div>
+
+          <button 
+            onClick={handleModalSubmit} 
+            style={{ 
+              width: '100%', 
+              height: '52px', 
+              backgroundColor: '#0069ab', 
+              color: '#ffffff', 
+              border: 'none', 
+              borderRadius: '16px', 
+              fontSize: '1rem', 
+              fontWeight: 600, 
+              marginTop: '32px', 
+              cursor: 'pointer',
+              transition: 'background-color 0.2s'
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#005492'}
+            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0069ab'}
+          >
+            Submit
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const ExpenditureApproval: React.FC = () => {
   const location = useLocation();
@@ -816,6 +1402,54 @@ const ExpenditureApproval: React.FC = () => {
   const [incomeRows, setIncomeRows] = useState<IncomeRow[]>([createIncomeRow()]);
   const [payeeRows, setPayeeRows] = useState<PayeeRow[]>([createPayeeRow()]);
   const [showBulkNEFT, setShowBulkNEFT] = useState<boolean>(false);
+
+  const lookupSavedPayee = async (rowId: string, accountNo: string, ifsc: string) => {
+    const sanitizedAccountNo = String(accountNo || '').trim();
+    const sanitizedIfsc = String(ifsc || '').trim();
+    if (!sanitizedAccountNo || !sanitizedIfsc) return;
+
+    try {
+      const response = await authenticityUtility.get(
+        `/expenditure/payees?search=${encodeURIComponent(`${sanitizedAccountNo} ${sanitizedIfsc}`)}`
+      ) as { status: string; data: Array<Record<string, unknown>> };
+
+      if (response.status !== 'success' || !Array.isArray(response.data)) return;
+
+      const exactMatch = response.data.find((payee) =>
+        String(payee.account_no || '').trim().toLowerCase() === sanitizedAccountNo.toLowerCase() &&
+        String(payee.ifsc || '').trim().toUpperCase() === sanitizedIfsc.toUpperCase()
+      );
+
+      if (!exactMatch) return;
+
+      setPayeeRows((rows) =>
+        rows.map((row) =>
+          row.id === rowId
+            ? {
+                ...row,
+                payeeName: String(exactMatch.payee_name || row.payeeName),
+                bankName: String(exactMatch.bank_name || row.bankName),
+                branchName: String(exactMatch.branch_name || row.branchName),
+                accountName: String(exactMatch.account_name || row.accountName),
+                accountType: String(exactMatch.account_type || row.accountType),
+                panNumber: String(exactMatch.pan_number || row.panNumber),
+                beneficiaryType: String(exactMatch.beneficiary_type || row.beneficiaryType) as PayeeRow['beneficiaryType'],
+                gstin: String(exactMatch.gstin || row.gstin),
+                tdsDetails: String(exactMatch.tds_details || row.tdsDetails),
+              }
+            : row,
+        ),
+      );
+    } catch (error) {
+      console.error('Error looking up saved payee:', error);
+    }
+  };
+
+  const handlePayeeRowBlur = async (rowId: string, accountNo: string, ifsc: string) => {
+    if (!accountNo || !ifsc) return;
+    await lookupSavedPayee(rowId, accountNo, ifsc);
+  };
+
   const [paymentDetails, setPaymentDetails] = useState({
     mode: '',
     refNo: '',
@@ -968,6 +1602,41 @@ const ExpenditureApproval: React.FC = () => {
 
   const closeAlert = () => setAlertConfig(prev => ({ ...prev, show: false }));
 
+  // ── Auto-fill logged-in user on mount ────────────────────────────────────
+  useEffect(() => {
+    const fetchCurrentEmployee = async () => {
+      try {
+        const response = await authenticityUtility.get('/expenditure/me') as {
+          status: string;
+          data: {
+            employee_id: number;
+            name: string;
+            designation: string;
+            department: string;
+            email: string;
+            mobile: string;
+          };
+        };
+        if (response.status === 'success' && response.data) {
+          const emp = response.data;
+          setEmployeeId(emp.employee_id);
+          setApplicantName(emp.name?.trim() || '');
+          setApplicantSearchQuery(emp.name?.trim() || '');
+          setDesignation(emp.designation || '');
+          setDepartment(emp.department || '');
+          setEmail(emp.email || '');
+          setMobile(emp.mobile || '');
+          setIsExternalApplicant(false);
+        }
+      } catch (error) {
+        // No employee record for this user — leave fields empty for manual entry
+        console.info('No employee record found for current user; manual entry required.');
+      }
+    };
+
+    fetchCurrentEmployee();
+  }, []);
+
   // Search applicant handler
   const handleApplicantSearch = async (query: string) => {
     setApplicantSearchQuery(query);
@@ -1008,29 +1677,6 @@ const ExpenditureApproval: React.FC = () => {
     setMobile('');
     setShowApplicantDropdown(false);
   };
-
-  // Auto-fill removed per user request - form starts empty
-  /*
-  useEffect(() => {
-    const fetchEmployeeData = async () => {
-      try {
-        const response = await authenticityUtility.get('/finance-requests/me') as { status: string; data: { name?: string; designation?: string; department?: string; email?: string; mobile?: string; employee_id?: number } };
-        if (response.status === 'success' && response.data) {
-          const emp = response.data;
-          if (emp.name) setApplicantName(emp.name.trim());
-          if (emp.designation) setDesignation(emp.designation);
-          if (emp.department) setDepartment(emp.department);
-          if (emp.email) setEmail(emp.email);
-          if (emp.mobile) setMobile(emp.mobile);
-          if (emp.employee_id) setEmployeeId(emp.employee_id);
-        }
-      } catch (error) {
-        console.error('Error fetching employee data:', error);
-      }
-    };
-    fetchEmployeeData();
-  }, []);
-  */
 
   const getSubHeadOptions = (budgetHead: string | number): string[] =>
     SUB_HEAD_BY_BUDGET_HEAD[String(budgetHead)] ?? [];
@@ -1596,9 +2242,11 @@ const ExpenditureApproval: React.FC = () => {
                         placeholder="<<Account No.>>"
                         value={row.accountNo}
                         onChange={(e) => {
-                          const updated = payeeRows.map(r => r.id === row.id ? { ...r, accountNo: e.target.value } : r);
+                          const value = e.target.value;
+                          const updated = payeeRows.map(r => r.id === row.id ? { ...r, accountNo: value } : r);
                           setPayeeRows(updated);
                         }}
+                        onBlur={() => handlePayeeRowBlur(row.id, row.accountNo, row.ifsc)}
                       />
                       <input
                         className="payee-field"
@@ -1614,9 +2262,11 @@ const ExpenditureApproval: React.FC = () => {
                         placeholder="<<IFSC>>"
                         value={row.ifsc}
                         onChange={(e) => {
-                          const updated = payeeRows.map(r => r.id === row.id ? { ...r, ifsc: e.target.value } : r);
+                          const value = e.target.value;
+                          const updated = payeeRows.map(r => r.id === row.id ? { ...r, ifsc: value } : r);
                           setPayeeRows(updated);
                         }}
+                        onBlur={() => handlePayeeRowBlur(row.id, row.accountNo, row.ifsc)}
                       />
                       <input
                         className="payee-field"
@@ -1650,7 +2300,7 @@ const ExpenditureApproval: React.FC = () => {
                           setPayeeRows(updated);
                         }}
                         placeholder="<<Mode>>"
-                        styles={BUDGET_SELECT_STYLES}
+                        
                       />
                     </div>
                   </td>
@@ -1752,6 +2402,7 @@ const ExpenditureApproval: React.FC = () => {
         mobile: isExternalApplicant ? mobile : null,
 
         request_date: date,
+        request_type: activeTab,
         description,
 
         beneficiary_type: categoryType,
@@ -2266,214 +2917,9 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
     );
   };
   
-  const renderAddPayeeModal = () => {
-    if (!showAddPayeeModal) return null;
-
-    return (
-      <div style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(10, 37, 64, 0.4)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-        backdropFilter: 'blur(4px)'
-      }}>
-        <div style={{
-          backgroundColor: '#fff',
-          borderRadius: '24px',
-          width: '480px',
-          padding: '32px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          position: 'relative',
-          fontFamily: '"Inter", "Segoe UI", sans-serif'
-        }}>
-          {/* Close Icon */}
-          <button 
-            onClick={() => setShowAddPayeeModal(false)}
-            style={{
-              position: 'absolute',
-              top: '24px',
-              right: '24px',
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: '#4a5568',
-              padding: '4px'
-            }}
-          >
-            <X size={20} />
-          </button>
-
-          <h3 style={{ 
-            marginTop: 0, 
-            marginBottom: '32px', 
-            fontSize: '1.25rem', 
-            fontWeight: 700, 
-            color: '#2d3748' 
-          }}>
-            Payee Details
-          </h3>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            {/* Beneficiary Name */}
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <label style={{ width: '140px', fontSize: '0.95rem', fontWeight: 600, color: '#4a5568' }}>Beneficiary Name</label>
-              <input
-                type="text"
-                style={{
-                  flex: 1,
-                  height: '48px',
-                  padding: '0 16px',
-                  borderRadius: '16px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  outline: 'none',
-                  fontSize: '0.95rem'
-                }}
-                value={newPayee.payeeName}
-                onChange={(e) => setNewPayee({ ...newPayee, payeeName: e.target.value })}
-              />
-            </div>
-
-            {/* Account No. */}
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <label style={{ width: '140px', fontSize: '0.95rem', fontWeight: 600, color: '#4a5568' }}>Account No.</label>
-              <input
-                type="text"
-                style={{
-                  flex: 1,
-                  height: '48px',
-                  padding: '0 16px',
-                  borderRadius: '16px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  outline: 'none',
-                  fontSize: '0.95rem'
-                }}
-                value={newPayee.accountNo}
-                onChange={(e) => setNewPayee({ ...newPayee, accountNo: e.target.value })}
-              />
-            </div>
-
-            {/* Bank Name */}
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <label style={{ width: '140px', fontSize: '0.95rem', fontWeight: 600, color: '#4a5568' }}>Bank Name</label>
-              <input
-                type="text"
-                style={{
-                  flex: 1,
-                  height: '48px',
-                  padding: '0 16px',
-                  borderRadius: '16px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  outline: 'none',
-                  fontSize: '0.95rem'
-                }}
-                value={newPayee.bankName}
-                onChange={(e) => setNewPayee({ ...newPayee, bankName: e.target.value })}
-              />
-            </div>
-
-            {/* Branch */}
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <label style={{ width: '140px', fontSize: '0.95rem', fontWeight: 600, color: '#4a5568' }}>Branch</label>
-              <input
-                type="text"
-                style={{
-                  flex: 1,
-                  height: '48px',
-                  padding: '0 16px',
-                  borderRadius: '16px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  outline: 'none',
-                  fontSize: '0.95rem'
-                }}
-                value={newPayee.branchName}
-                onChange={(e) => setNewPayee({ ...newPayee, branchName: e.target.value })}
-              />
-            </div>
-
-            {/* IFSC */}
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <label style={{ width: '140px', fontSize: '0.95rem', fontWeight: 600, color: '#4a5568' }}>IFSC</label>
-              <input
-                type="text"
-                style={{
-                  flex: 1,
-                  height: '48px',
-                  padding: '0 16px',
-                  borderRadius: '16px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  outline: 'none',
-                  fontSize: '0.95rem'
-                }}
-                value={newPayee.ifsc}
-                onChange={(e) => setNewPayee({ ...newPayee, ifsc: e.target.value })}
-              />
-            </div>
-
-            {/* URL */}
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <label style={{ width: '140px', fontSize: '0.95rem', fontWeight: 600, color: '#4a5568' }}>URL</label>
-              <input
-                type="text"
-                style={{
-                  flex: 1,
-                  height: '48px',
-                  padding: '0 16px',
-                  borderRadius: '16px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  outline: 'none',
-                  fontSize: '0.95rem'
-                }}
-                value={newPayee.url}
-                onChange={(e) => setNewPayee({ ...newPayee, url: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <button
-            onClick={() => {
-              if (!newPayee.payeeName) {
-                showAlert('Please enter Beneficiary Name', 'warning');
-                return;
-              }
-              setPayeeRows([...payeeRows, { ...newPayee, id: crypto.randomUUID?.() || (Date.now().toString() + Math.random()) }]);
-              setNewPayee(createPayeeRow());
-              setShowAddPayeeModal(false);
-            }}
-            style={{
-              width: '100%',
-              height: '52px',
-              backgroundColor: '#0069ab',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '16px',
-              fontSize: '1rem',
-              fontWeight: 600,
-              marginTop: '40px',
-              cursor: 'pointer',
-              transition: 'background-color 0.2s'
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#005a92'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0069ab'}
-          >
-            Submit
-          </button>
-        </div>
-      </div>
-    );
+  const handleAddPayee = (payee: PayeeRow) => {
+    setPayeeRows([...payeeRows, payee]);
   };
-
 
   return (
     <div className="expenditure-approval-body" style={{ padding: '0', backgroundColor: '#f0f6ff', minHeight: '100vh' }}>
@@ -2878,7 +3324,7 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
           else setCategoryItem('');
         }}
         placeholder="Select"
-        styles={BUDGET_SELECT_STYLES}
+      
       />
     </div>
   </div>
@@ -2967,7 +3413,7 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
               setCategorySelections([]);
             }}
             placeholder="Select"
-            styles={BUDGET_SELECT_STYLES}
+
           />
         )}
       </div>
@@ -2991,14 +3437,13 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
             setSelectedTag(selected?.value ? String(selected.value) : '');
           }}
           placeholder="Select Tag"
-          styles={BUDGET_SELECT_STYLES}
+          
         />
       </div>
     )}
   </div>
 
 </div>
-
 
 
 
@@ -3081,7 +3526,7 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
                             setAdvanceRows(updated);
                           }}
                           placeholder="Select Head"
-                          styles={BUDGET_SELECT_STYLES}
+                          
                         />
                       </td>
                       <td style={{ padding: '12px', border: '1px solid #e0e0e0', verticalAlign: 'middle', textAlign: 'center' }}>
@@ -3095,7 +3540,7 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
                           }}
                           placeholder=""
                           isDisabled={!row.budgetHead}
-                          styles={BUDGET_SELECT_STYLES}
+                          
                         />
                       </td>
                       <td style={{ padding: '12px', border: '1px solid #e0e0e0', verticalAlign: 'middle', textAlign: 'center' }}>
@@ -3311,7 +3756,7 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
                             setSettlementRows(updated);
                           }}
                           placeholder="Select Head"
-                          styles={BUDGET_SELECT_STYLES}
+                          
                         />
                       </td>
                       <td style={{ padding: '12px', border: '1px solid #e0e0e0', verticalAlign: 'middle', textAlign: 'center' }}>
@@ -3325,7 +3770,7 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
                           }}
                           placeholder=""
                           isDisabled={!row.budgetHead}
-                          styles={BUDGET_SELECT_STYLES}
+                          
                         />
                       </td>
                       <td style={{ padding: '12px', border: '1px solid #e0e0e0', verticalAlign: 'middle', textAlign: 'center' }}>
@@ -3508,7 +3953,7 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
                             setExpenditureSubRows(updated);
                           }}
                           placeholder="Select Head"
-                          styles={BUDGET_SELECT_STYLES}
+                          
                         />
                       </td>
                       <td style={{ padding: '12px', border: '1px solid #e0e0e0', verticalAlign: 'middle', textAlign: 'center' }}>
@@ -3522,7 +3967,7 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
                           }}
                           placeholder=""
                           isDisabled={!row.budgetHead}
-                          styles={BUDGET_SELECT_STYLES}
+                          
                         />
                       </td>
                       <td style={{ padding: '12px', border: '1px solid #e0e0e0', verticalAlign: 'middle', textAlign: 'center' }}>
@@ -3696,7 +4141,7 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
                   value={getSelectedOption(paymentDetails.status, toOptions(PAYMENT_STATUS_OPTIONS))}
                   onChange={(opt) => setPaymentDetails({ ...paymentDetails, status: String((opt as OptionType)?.value || '') })}
                   placeholder="<<Dropdown>>"
-                  styles={BUDGET_SELECT_STYLES}
+                  
                 />
                 <input
                   type="date"
@@ -3718,7 +4163,12 @@ const handleSelectBeneficiary = (emp: { employeeid: number; name: string; design
             </button>
           </div>
 
-          {renderAddPayeeModal()}
+          <AddPayeeModal
+            show={showAddPayeeModal}
+            onClose={() => setShowAddPayeeModal(false)}
+            onAddPayee={handleAddPayee}
+            showAlert={showAlert}
+          />
         </div>
       )}
       {showPreview && (

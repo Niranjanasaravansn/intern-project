@@ -10,7 +10,6 @@ import UserDashboard from '../features/user-dashboard/userdashboard';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider } from '../contexts/AuthContext';
 
-// ✅ FIXED: Removed ExpenditureForm from here
 import {
   ProtectedRoute,
   AdminRoute,
@@ -21,8 +20,6 @@ import {
 } from '../shared/components/ProtectedRoute';
 
 import { MsalProvider } from '../shared/components/MsalProvider';
-
-// ✅ FIXED: Correct imports added
 
 import Dashboard from '../features/admin/admindashboard';
 
@@ -35,8 +32,7 @@ import Storybook from '../features/storybook/Storybook';
 import FinanceApproval from '../features/finance/financeapproval';
 
 import FinanceCard from '../features/user-dashboard/financecard/financecard';
-import ExpenditureDashboard from '../features/user-dashboard/expendituredashboard/expendituredashboard';
-//import ExpenditureApproval from '../features/expenditure/expenditure';
+import ExpenditureApproval from '../features/expenditure/expenditureapproval';
 import JournalManagement from '../features/admin/formManagement/JournalFormOptions';
 import GuestHouseBooking from '../features/guesthouse/GuestHouseBooking';
 import GuestHouseDashboard from '../features/user-dashboard/guesthousedashboard/guesthousedashboard';
@@ -51,6 +47,7 @@ import { AbilityProvider } from '../shared/casl/AbilityContext';
 import MainLayout from '../shared/components/layout/MainLayout';
 import AdminBudgetDashboard from '../features/admin/budget/budget-dashboard/adminbudgetdashboard';
 import WorkflowModulePage from '../shared/pages/workflow/WorkflowModulePage';
+import ExpenditureDashboard from '../features/user-dashboard/expendituredashboard/expendituredashboard';
 
 function App() {
   return (
@@ -100,12 +97,12 @@ function App() {
                   <Route path="/budget/:id/edit" element={<ProtectedRoute><Budget /></ProtectedRoute>} />
 
                   {/* EXPENDITURE */}
-                  <Route path="/expenditure" element={<ProtectedRoute><ExpenditureDashboard /></ProtectedRoute>} />
-                {/*  <Route path="/expenditure/new" element={<ProtectedRoute><ExpenditureApproval /></ProtectedRoute>} />
+                  <Route path="/expenditure" element={<ProtectedRoute><ExpenditureDashboard/></ProtectedRoute>} />
+                   <Route path="/expenditure/new" element={<ProtectedRoute><ExpenditureApproval /></ProtectedRoute>} />
                  <Route path="/expenditure/:id" element={<ProtectedRoute><ExpenditureApproval /></ProtectedRoute>} />
                   <Route path="/expenditure/:id/edit" element={<ProtectedRoute><ExpenditureApproval /></ProtectedRoute>} />
-                  <Route path="/expenditure/approval" element={<ProtectedRoute><ExpenditureApproval /></ProtectedRoute>} />*/}
-                  
+                  <Route path="/expenditure/approval" element={<ProtectedRoute><ExpenditureApproval /></ProtectedRoute>} />
+
                   {/* ADMIN */}
                   <Route path="/admin-dashboard" element={<AdminRoute><Dashboard /></AdminRoute>} />
                   <Route path="/admin/journals" element={<AdminRoute><JournalManagement /></AdminRoute>} />
